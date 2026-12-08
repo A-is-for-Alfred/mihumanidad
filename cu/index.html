@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b2a5b" />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b2a5b'/%3E%3Ctext x='32' y='42' font-family='Arial' font-weight='700' font-size='26' fill='%23c9a227' text-anchor='middle'%3ECU%3C/text%3E%3C/svg%3E" />
+  <title>Ciudad Universitaria en el espacio y en el tiempo · Demo</title>
+  <meta name="description" content="Maqueta 3D interactiva de Ciudad Universitaria, UNAM: recorre el campus de hoy y viaja a su pasado." />
+  <script type="module" crossorigin src="./assets/index-Bh0cGbst.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-COELHic0.css">
+</head>
+<body>
+  <canvas id="lienzo" aria-label="Maqueta 3D de Ciudad Universitaria"></canvas>
+  <div id="etiquetas" aria-hidden="true"></div>
+
+  <header id="cabecera">
+    <div class="marca">
+      <span class="escudo" aria-hidden="true">CU</span>
+      <div>
+        <h1>Ciudad Universitaria</h1>
+        <p>en el espacio y en el tiempo</p>
+      </div>
+    </div>
+    <div class="acciones">
+      <button id="btn-buscar" class="redondo" aria-label="Buscar un lugar" title="Buscar">
+        <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+      </button>
+      <button id="btn-capas" class="redondo" aria-label="Capas del mapa" title="Capas">
+        <svg viewBox="0 0 24 24"><path d="M12 3 2 8.5 12 14l10-5.5L12 3Z"/><path d="m2 13 10 5.5L22 13"/><path d="m2 17.5 10 5.5 10-5.5" opacity=".5"/></svg>
+      </button>
+      <button id="btn-inicio" class="redondo" aria-label="Volver a la vista general" title="Vista general">
+        <svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section id="buscador" class="flotante oculto" aria-label="Buscador de lugares">
+    <input id="buscar-texto" type="search" placeholder="Facultad, museo, biblioteca…" autocomplete="off" />
+    <div id="buscar-filtros" class="chips"></div>
+    <ul id="buscar-lista"></ul>
+  </section>
+
+  <section id="capas" class="flotante oculto" aria-label="Capas">
+    <h2>Capas</h2>
+    <label><input type="checkbox" data-capa="etiquetas" checked /> Nombres de lugares</label>
+    <label><input type="checkbox" data-capa="cultura" checked /> Zonas culturales</label>
+    <label><input type="checkbox" data-capa="deporte" checked /> Deporte</label>
+    <label><input type="checkbox" data-capa="arboles" checked /> Árboles</label>
+    <label><input type="checkbox" data-capa="ciudad" checked /> Ciudad alrededor</label>
+    <div id="capa-mapa" class="oculto">
+      <h2>Mapa histórico</h2>
+      <p id="capa-mapa-titulo"></p>
+      <input id="capa-mapa-opacidad" type="range" min="0" max="1" step="0.01" value="0.85" aria-label="Opacidad del mapa histórico" />
+    </div>
+    <h2>Calidad</h2>
+    <div class="segmentado" id="calidad">
+      <button data-q="baja">Ligera</button><button data-q="media">Media</button><button data-q="alta">Alta</button>
+    </div>
+  </section>
+
+  <aside id="panel" class="oculto" aria-live="polite">
+    <div class="asa" aria-hidden="true"></div>
+    <button id="panel-cerrar" class="cerrar" aria-label="Cerrar">×</button>
+    <div id="panel-contenido"></div>
+  </aside>
+
+  <section id="interior-ui" class="oculto" aria-label="Pisos del edificio">
+    <div class="interior-cabeza">
+      <strong id="interior-titulo"></strong>
+      <button id="interior-salir" class="pildora">Salir del interior</button>
+    </div>
+    <div id="interior-pisos" class="chips"></div>
+    <p class="aviso" id="interior-aviso"></p>
+  </section>
+
+  <footer id="tiempo">
+    <div class="tiempo-fila">
+      <button id="btn-play" class="redondo" aria-label="Reproducir la historia" title="Reproducir">
+        <svg viewBox="0 0 24 24" class="ico-play"><path d="M8 5v14l11-7z"/></svg>
+        <svg viewBox="0 0 24 24" class="ico-pausa"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+      </button>
+      <div class="anio-bloque">
+        <output id="anio" aria-live="polite">2026</output>
+        <span id="era">Hoy</span>
+      </div>
+      <button id="btn-hoy" class="pildora">Hoy</button>
+    </div>
+    <div class="regla">
+      <input id="deslizador" type="range" min="1940" max="2026" step="0.1" value="2026" aria-label="Año" />
+      <div id="marcas"></div>
+    </div>
+    <p id="nota-tiempo"></p>
+  </footer>
+
+  <div id="ayuda" class="oculto" role="dialog" aria-label="Cómo moverse">
+    <div class="ayuda-caja">
+      <h2>Cómo moverte</h2>
+      <ul>
+        <li class="tactil"><b>Un dedo:</b> desplazarte</li>
+        <li class="tactil"><b>Pellizcar:</b> acercar o alejar</li>
+        <li class="tactil"><b>Dos dedos:</b> girar e inclinar</li>
+        <li class="raton"><b>Arrastrar:</b> desplazarte</li>
+        <li class="raton"><b>Rueda:</b> acercar o alejar</li>
+        <li class="raton"><b>Clic derecho y arrastrar:</b> girar e inclinar</li>
+        <li><b>Toca un edificio</b> para ver qué es y qué pasa ahí.</li>
+        <li><b>Mueve la línea del tiempo</b> para ver cómo creció el campus.</li>
+      </ul>
+      <button id="ayuda-ok" class="pildora fuerte">Explorar</button>
+    </div>
+  </div>
+
+  <div id="cargando">
+    <div class="cargando-caja">
+      <span class="escudo grande" aria-hidden="true">CU</span>
+      <p>Armando la maqueta…</p>
+      <div class="barra"><i id="cargando-barra"></i></div>
+    </div>
+  </div>
+
+  <div id="creditos">Demo · Datos: © colaboradores de OpenStreetMap (ODbL) · <a href="#" id="ver-fuentes">Fuentes</a></div>
+
+</body>
+</html>
