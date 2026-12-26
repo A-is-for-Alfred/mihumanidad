@@ -332,6 +332,7 @@ function ponerEstado(estado, titulo, oido) {
   $('estado-titulo').textContent = titulo ?? '';
   if (oido !== undefined) $('oido').textContent = oido;
   $('b-hablar').textContent = estado === 'escuchando' ? 'Ya terminé' : estado === 'pausa' ? 'Seguir' : 'Responder';
+  $('b-hablar').disabled = estado === 'escuchando' && (sinMicrofono || !Reconocimiento);  // sin oído, se contesta tocando o escribiendo
   $('b-pausa').textContent = juego.pausado ? 'Seguir' : 'Pausa';
 }
 
