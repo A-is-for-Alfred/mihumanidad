@@ -8,3 +8,4 @@ Disallow: /normal/
 Disallow: /horizontes/
 Disallow: /frontend/
 Disallow: /cu/
+Disallow: /sice/
