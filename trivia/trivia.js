@@ -3,6 +3,11 @@
 // Oído: el reconocimiento de voz del navegador. Cerebro: el flujo «Trivia por voz» de n8n (Claude prepara el texto
 // para el oído y califica). La clave del flujo llega en el enlace (#k=…) y se guarda sólo en este navegador.
 import { crearVozEnVivo } from './voz-en-vivo.js';
+import { crearVozMedia, wavDesde } from './voz-media.js?v=4';
+
+// En iPhone la voz va por un <audio> frase por frase (Web Audio se interrumpe o se calla ahí). ?media lo fuerza.
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const USAR_MEDIA = IOS || new URLSearchParams(location.search).has('media');
 
 const SERVICIO = 'https://n8n.srv1091049.hstgr.cloud/webhook/trivia-voz';
 const LLAVE = 'trivia-voz-clave';
@@ -159,11 +164,13 @@ let narracion = 0;
 let cortarNavegador = null;
 let vozEspanol = null;
 
+let vozMedia = null;
 function crearAudio() {
   if (ctx) return;
   const Contexto = window.AudioContext || window.webkitAudioContext;
   ctx = new Contexto();
-  voz = crearVozEnVivo({ contexto: ctx });
+  if (USAR_MEDIA) { vozMedia = crearVozMedia(); voz = vozMedia; }
+  else voz = crearVozEnVivo({ contexto: ctx });
 }
 function sesionDeAudio(tipo) {
   try { if (navigator.audioSession) navigator.audioSession.type = tipo; } catch { /* Safari < 16.4 */ }
@@ -266,7 +273,7 @@ function callarVoz() {
 async function narrar(frases, { alFrase, soloNavegador = false } = {}) {
   const mia = ++narracion;
   const grupos = pedazos(frases.filter(Boolean));
-  const audioCorre = await audioListo();  // si el audio de la página no corre, la voz local no se oiría
+  const audioCorre = USAR_MEDIA || await audioListo();  // con Web Audio parado, la voz local no se oiría
   if (mia !== narracion) return { callada: true };
   const usarLocal = () => audioCorre && !soloNavegador && voz && Date.now() >= reintentarLocalDesde;
   let base = 0;
@@ -283,7 +290,12 @@ async function narrar(frases, { alFrase, soloNavegador = false } = {}) {
       const r = await voz.decir(url, grupo, { alEmpezarFrase: (k) => alFrase?.(base + k) });
       if (r.callada || mia !== narracion) return { callada: true };
       if (r.ok) faltan = [];
-      else { faltan = r.faltan; reintentarLocalDesde = Date.now() + 30000; console.warn('voz local:', r.error); }
+      else {
+        faltan = r.faltan;
+        reintentarLocalDesde = Date.now() + 30000;
+        console.warn('voz local:', r.error);
+        if ($('estado').dataset.estado === 'narrando') $('oido').textContent = `La voz local falló (${r.error}); sigue la voz del teléfono.`;
+      }
     } else {
       firma = null;
     }
@@ -301,7 +313,19 @@ async function narrar(frases, { alFrase, soloNavegador = false } = {}) {
   return { callada: mia !== narracion };
 }
 
+// El tono antes de escuchar: 740 y luego 988 Hz, un cuarto de segundo.
+let urlTono = null;
+function wavTono() {
+  const fs = 24000, n = Math.round(fs * 0.25), m = new Int16Array(n);
+  for (let k = 0; k < n; k++) {
+    const t = k / fs, f = t < 0.09 ? 740 : 988;
+    const env = Math.min(1, t / 0.02) * Math.max(0, 1 - Math.max(0, t - 0.05) / 0.17);
+    m[k] = Math.round(Math.sin(2 * Math.PI * f * t) * env * 0.25 * 32767);
+  }
+  return wavDesde([m], fs);
+}
 function tono() {
+  if (vozMedia) { urlTono ??= wavTono(); vozMedia.sonido(urlTono); return; }
   if (!ctx) return;
   const t = ctx.currentTime;
   const o = ctx.createOscillator();
@@ -707,9 +731,10 @@ function terminar() {
 
 $('empezar').addEventListener('click', async () => {
   if ($('empezar').dataset.reintentar) { cargar(); return; }
-  mantenerSonido();                                         // en iPhone suena aunque esté en silencio
   sesionDeAudio('playback');
   crearAudio();                                             // dentro del toque: desbloquea el sonido…
+  if (vozMedia) vozMedia.desbloquear(wavSilencio(0.2));     // el <audio> de la voz queda listo para sonar solo
+  else mantenerSonido();                                    // en iPhone suena aunque esté en silencio
   if (ctx.state === 'suspended') ctx.resume();
   tono();                                                   // si no se oye este tono, el teléfono no está dando sonido
   if (window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(''));  // …y la voz del navegador en iOS
@@ -731,8 +756,9 @@ $('empezar').addEventListener('click', async () => {
   ponerEstado('narrando', 'Narrando…', '');
   const mio = ++juego.turno;
   preparada(p);
-  const modoDicho = juego.modo === 'libre' ? 'Modo libre: respóndeme con tus palabras.' : 'Modo con opciones: elige la a, la be, la ce o la de.';
-  await narrar([`Vamos con los escenarios históricos. ${modoDicho}`, `Escenario ${enPalabras(numeroEscenario(p))}.`]);
+  const modoDicho = juego.modo === 'libre' ? 'Modo libre: contéstame con tus palabras.' : 'Modo con opciones: elige la a, la be, la ce o la de.';
+  // Frases cortas: en iPhone cada frase suena hasta que llegó completa, y la primera tarda menos en llegar.
+  await narrar(['Vamos con los escenarios históricos.', modoDicho, `Escenario ${enPalabras(numeroEscenario(p))}.`]);
   if (mio === juego.turno && !juego.pausado) {
     if (juego.contestada) avanzar();
     else turno();
