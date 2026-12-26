@@ -168,6 +168,39 @@ function crearAudio() {
 function sesionDeAudio(tipo) {
   try { if (navigator.audioSession) navigator.audioSession.type = tipo; } catch { /* Safari < 16.4 */ }
 }
+
+// En iPhone, el audio de la página (Web Audio) se calla si el teléfono está en silencio. Un <audio> que toca silencio
+// en bucle, arrancado con un toque, pone al teléfono en modo de reproducción y desde ahí la voz sí se oye.
+let silencio = null;
+function wavSilencio(segundos = 1, fs = 8000) {
+  const n = Math.round(segundos * fs);
+  const v = new DataView(new ArrayBuffer(44 + n * 2));
+  const txt = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  txt(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); txt(8, 'WAVE'); txt(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, fs, true); v.setUint32(28, fs * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  txt(36, 'data'); v.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' }));
+}
+function mantenerSonido() {
+  if (!silencio) {
+    silencio = document.createElement('audio');
+    silencio.src = wavSilencio();
+    silencio.loop = true;
+    silencio.preload = 'auto';
+    silencio.setAttribute('playsinline', '');
+    silencio.setAttribute('x-webkit-airplay', 'deny');
+    silencio.disableRemotePlayback = true;
+  }
+  silencio.play().catch(() => {});
+}
+function soltarSonido() { silencio?.pause(); }
+// Tras usar el micrófono, iPhone puede dejar el audio suspendido o «interrumpido»: se reanuda antes de hablar.
+async function audioListo() {
+  if (!ctx) return false;
+  if (ctx.state !== 'running') { try { await ctx.resume(); } catch { /* sigue igual */ } }
+  return ctx.state === 'running';
+}
 function elegirVoz() {
   const voces = window.speechSynthesis?.getVoices() ?? [];
   vozEspanol = voces.find((v) => /es[-_]MX/i.test(v.lang)) || voces.find((v) => /^es/i.test(v.lang)) || null;
@@ -233,7 +266,9 @@ function callarVoz() {
 async function narrar(frases, { alFrase, soloNavegador = false } = {}) {
   const mia = ++narracion;
   const grupos = pedazos(frases.filter(Boolean));
-  const usarLocal = () => !soloNavegador && voz && Date.now() >= reintentarLocalDesde;
+  const audioCorre = await audioListo();  // si el audio de la página no corre, la voz local no se oiría
+  if (mia !== narracion) return { callada: true };
+  const usarLocal = () => audioCorre && !soloNavegador && voz && Date.now() >= reintentarLocalDesde;
   let base = 0;
   let firma = grupos.length && usarLocal() ? firmar(grupos[0]) : null;
   for (let g = 0; g < grupos.length; g++) {
@@ -307,6 +342,7 @@ function escuchar({ silencio = 1500, sinVoz = 12000 } = {}) {
       clearTimeout(tSilencio);
       if (escucha?.r === r) escucha = null;
       sesionDeAudio('playback');
+      if (silencio?.paused && juegoEnCurso()) silencio.play().catch(() => {});  // el micrófono pudo pausarlo
       resolve({ texto: texto.replace(/\s+/g, ' ').trim(), error });
     };
     r.onresult = (e) => {
@@ -327,12 +363,20 @@ function escuchar({ silencio = 1500, sinVoz = 12000 } = {}) {
 
 /* ---------- Estado en pantalla ---------- */
 
+const juegoEnCurso = () => !$('juego').hidden;
+
 function ponerEstado(estado, titulo, oido) {
   $('estado').dataset.estado = estado;
   $('estado-titulo').textContent = titulo ?? '';
   if (oido !== undefined) $('oido').textContent = oido;
-  $('b-hablar').textContent = estado === 'escuchando' ? 'Ya terminé' : estado === 'pausa' ? 'Seguir' : 'Responder';
-  $('b-hablar').disabled = estado === 'escuchando' && (sinMicrofono || !Reconocimiento);  // sin oído, se contesta tocando o escribiendo
+  let etiqueta = 'Contestar con voz';
+  if (estado === 'escuchando') etiqueta = 'Ya terminé';
+  else if (estado === 'pausa') etiqueta = 'Seguir';
+  else if (estado === 'narrando') etiqueta = juego.leyendo ? 'Contestar ya' : 'Saltar';
+  $('b-hablar-texto').textContent = etiqueta;
+  // Sin oído se contesta tocando o escribiendo; mientras Claude piensa no hay nada que hacer con este botón.
+  $('b-hablar').disabled = estado === 'pensando' || estado === 'espera'
+    || (estado === 'escuchando' && (sinMicrofono || !Reconocimiento));
   $('b-pausa').textContent = juego.pausado ? 'Seguir' : 'Pausa';
 }
 
@@ -474,17 +518,40 @@ function pedirRespuesta() {
   }
   return new Promise((resolve) => {
     let listo = false;
-    const fin = (r) => { if (listo) return; listo = true; juego.entregar = null; resolve(r); };
+    const fin = (r) => { if (listo) return; listo = true; juego.entregar = null; juego.alTocarVoz = null; resolve(r); };
     juego.entregar = (texto) => { escucha?.abortar(); fin({ texto, origen: 'manual' }); };
-    if (!Reconocimiento || sinMicrofono) {
-      ponerEstado('escuchando', juego.modo === 'opciones' ? 'Toca una opción o escribe tu respuesta' : 'Escribe tu respuesta',
-        sinMicrofono ? 'Sin micrófono: el navegador no me deja escucharte.' : 'Este navegador no reconoce voz.');
-      return;  // sólo llega por juego.entregar
-    }
-    ponerEstado('escuchando', 'Te escucho…', '');
-    tono();
-    escuchar({ silencio: juego.modo === 'libre' ? 2600 : 1500 }).then((r) => fin({ ...r, origen: 'voz' }));
+    const sinOido = () => ponerEstado('escuchando',
+      juego.modo === 'opciones' ? 'Toca una opción o escribe tu respuesta' : 'Escribe tu respuesta',
+      sinMicrofono ? 'El navegador no me deja usar el micrófono.' : 'Este navegador no reconoce voz. En iPhone, abre la página en Safari.');
+    // iPhone sólo abre el micrófono dentro de un toque: el botón lo arranca ahí mismo.
+    const esperarToque = (aviso = '') => {
+      juego.alTocarVoz = () => { juego.alTocarVoz = null; atender(empezarEscucha(true)); };
+      ponerEstado('toque', 'Toca “Contestar con voz” y habla', aviso);
+    };
+    const atender = (promesa) => promesa.then((r) => {
+      if (listo) return;
+      if (r.error === 'audio-capture' || (NEGADO.includes(r.error) && r.desdeToque)) { sinMicrofono = true; sinOido(); return; }
+      const rapida = !r.texto && r.ms < 800 && r.error !== 'no-speech';  // ni siquiera llegó a escuchar
+      if (!r.desdeToque && (NEGADO.includes(r.error) || rapida)) { pedirToque = true; esperarToque(); return; }
+      if (r.desdeToque && rapida) { esperarToque(`No pude abrir el micrófono${r.error ? ` (${r.error})` : ''}. Toca otra vez.`); return; }
+      fin(r);
+    });
+    if (juego.adelantada) { const p = juego.adelantada; juego.adelantada = null; atender(p); return; }
+    if (!Reconocimiento || sinMicrofono) { sinOido(); return; }  // sólo llega por juego.entregar
+    if (pedirToque) { esperarToque(); return; }
+    atender(empezarEscucha(false));
   });
+}
+
+const NEGADO = ['not-allowed', 'service-not-allowed'];
+let pedirToque = false;  // este navegador sólo escucha si se toca el botón (iPhone)
+
+function empezarEscucha(desdeToque) {
+  ponerEstado('escuchando', 'Te escucho: habla ahora', '');
+  tono();
+  const t0 = performance.now();
+  return escuchar({ silencio: juego.modo === 'libre' ? 2600 : 1500 })
+    .then((r) => ({ ...r, origen: 'voz', desdeToque, ms: performance.now() - t0 }));
 }
 
 function responderCon(texto) {
@@ -509,6 +576,7 @@ async function turno({ leer = 'todo' } = {}) {
   let silencios = 0, aclaraciones = 0;
   while (mio === juego.turno) {
     if (leer) {
+      juego.leyendo = true;  // mientras lee la pregunta, el botón del micrófono contesta sin esperar
       ponerEstado('narrando', 'Narrando…', '');
       if (prep) {
         const conOpciones = juego.modo === 'opciones';
@@ -520,6 +588,7 @@ async function turno({ leer = 'todo' } = {}) {
         if (juego.modo === 'opciones') frases.push(...p.opciones.map((o) => `Opción ${o.k}: ${o.t}.`));
         await narrar(frases, { soloNavegador: true });
       }
+      juego.leyendo = false;
       resaltarOpcion(-1);
       if (mio !== juego.turno) return;
       leer = null;
@@ -528,10 +597,6 @@ async function turno({ leer = 'todo' } = {}) {
     const r = await pedirRespuesta();
     if (mio !== juego.turno) return;
     if (!r.texto) {
-      if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(r.error)) {
-        sinMicrofono = true;  // el resto de la partida se contesta tocando o escribiendo
-        continue;
-      }
       if (++silencios === 1) {
         ponerEstado('narrando', 'Narrando…', '');
         await narrar(['¿Sigues ahí? Te escucho.']);
@@ -602,6 +667,8 @@ function pausar(mensaje) {
   juego.turno++;
   juego.pausado = true;
   juego.entregar = null;
+  juego.alTocarVoz = null;
+  juego.adelantada = null;
   escucha?.abortar();
   callarVoz();
   ponerEstado('pausa', 'En pausa', mensaje ?? 'Toca Seguir cuando quieras.');
@@ -617,6 +684,7 @@ function seguir() {
 function terminar() {
   juego.turno++;
   callarVoz();
+  soltarSonido();
   mostrar('final');
   const extra = juego.parciales ? `, ${juego.parciales} casi` : '';
   $('final-resumen').textContent = `${juego.aciertos} de ${juego.respondidas} bien${extra}.`;
@@ -639,9 +707,11 @@ function terminar() {
 
 $('empezar').addEventListener('click', async () => {
   if ($('empezar').dataset.reintentar) { cargar(); return; }
-  sesionDeAudio('playback');                                // en iPhone suena aunque esté en silencio
+  mantenerSonido();                                         // en iPhone suena aunque esté en silencio
+  sesionDeAudio('playback');
   crearAudio();                                             // dentro del toque: desbloquea el sonido…
   if (ctx.state === 'suspended') ctx.resume();
+  tono();                                                   // si no se oye este tono, el teléfono no está dando sonido
   if (window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(''));  // …y la voz del navegador en iOS
   navigator.wakeLock?.request('screen').catch(() => {});
   juego.modo = document.querySelector('input[name="modo"]:checked')?.value === 'libre' ? 'libre' : 'opciones';
@@ -673,14 +743,28 @@ $('b-hablar').addEventListener('click', () => {
   const estado = $('estado').dataset.estado;
   if (estado === 'pausa') { seguir(); return; }
   if (estado === 'escuchando') { escucha?.parar(); return; }
-  if (estado === 'narrando' && !juego.contestada) callarVoz();  // se salta la lectura y pasa a escuchar
+  if (estado === 'toque') { juego.alTocarVoz?.(); return; }
+  if (estado === 'narrando') {
+    // El micrófono arranca aquí, dentro del toque, porque iPhone no lo abre de otra forma.
+    if (juego.leyendo && Reconocimiento && !sinMicrofono) juego.adelantada = empezarEscucha(true);
+    callarVoz();  // se salta la lectura, o la retroalimentación
+  }
 });
-$('b-repetir').addEventListener('click', () => { callarVoz(); escucha?.abortar(); turno({ leer: 'todo' }); });
+$('b-repetir').addEventListener('click', () => {
+  juego.entregar = null;
+  juego.alTocarVoz = null;
+  juego.adelantada = null;
+  callarVoz();
+  escucha?.abortar();
+  turno({ leer: 'todo' });
+});
 $('b-nose').addEventListener('click', () => responderCon('No sé.'));
 $('b-pausa').addEventListener('click', () => { if (juego.pausado) seguir(); else pausar(); });
 $('b-siguiente').addEventListener('click', () => {
   juego.turno++;
   juego.entregar = null;
+  juego.alTocarVoz = null;
+  juego.adelantada = null;
   escucha?.abortar();
   callarVoz();
   juego.pausado = false;
@@ -697,8 +781,10 @@ $('f-escribir').addEventListener('submit', (ev) => {
 $('salir').addEventListener('click', () => {
   juego.turno++;
   juego.entregar = null;
+  juego.adelantada = null;
   escucha?.abortar();
   callarVoz();
+  soltarSonido();
   mostrar('inicio');
   pintarInicio();
 });

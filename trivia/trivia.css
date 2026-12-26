@@ -146,3 +146,11 @@ input:focus, select:focus { outline: 2px solid var(--line); outline-offset: 1px;
   background: linear-gradient(to top, var(--bg) 78%, rgba(5, 7, 10, 0));
 }
 .dock .estado { min-height: 60px; }
+
+/* Botón del micrófono y el turno en que el teléfono pide un toque para escuchar */
+.boton.hablar { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.boton.hablar svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.boton.hablar svg rect { fill: currentColor; stroke: none; }
+.estado[data-estado="toque"] .pulso span { border-color: var(--warm); opacity: .9; animation: latir 1.2s ease-in-out infinite; }
+.estado[data-estado="toque"] .estado-titulo { color: var(--warm); }
+.estado[data-estado="toque"] ~ .controles .boton.hablar { box-shadow: 0 0 0 3px rgba(240, 179, 138, .55); }

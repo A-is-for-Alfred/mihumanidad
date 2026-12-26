@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#05070a" />
   <title>Trivia por voz · Escenarios históricos</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2305070a'/%3E%3Ccircle cx='32' cy='32' r='13' fill='none' stroke='%236ff3ff' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23f0b38a'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="trivia.css" />
+  <link rel="stylesheet" href="trivia.css?v=3" />
 </head>
 <body>
   <main id="app">
@@ -51,7 +51,7 @@
 
       <button id="empezar" class="boton grande" disabled>Cargando preguntas…</button>
       <p id="inicio-aviso" class="aviso" role="status"></p>
-      <p class="nota">Necesita micrófono; funciona mejor en Chrome o Safari. Durante el juego puedes decir “repite”, “repite las opciones”, “no sé” o “pausa”.</p>
+      <p class="nota">Necesita micrófono: en iPhone ábrela en Safari; en la computadora, en Chrome o Edge. Si el teléfono no te deja hablar sin tocar, el botón del micrófono te avisa cuándo. Durante el juego puedes decir “repite”, “repite las opciones”, “no sé” o “pausa”.</p>
     </section>
 
     <!-- Juego -->
@@ -88,7 +88,7 @@
 
         <div class="controles">
           <button id="b-repetir" class="boton chico">Repetir</button>
-          <button id="b-hablar" class="boton">Responder</button>
+          <button id="b-hablar" class="boton hablar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span id="b-hablar-texto">Contestar con voz</span></button>
           <button id="b-nose" class="boton chico">No sé</button>
           <button id="b-pausa" class="boton chico">Pausa</button>
           <button id="b-siguiente" class="boton chico">Siguiente</button>
@@ -111,6 +111,6 @@
     </section>
 
   </main>
-  <script type="module" src="trivia.js"></script>
+  <script type="module" src="trivia.js?v=3"></script>
 </body>
 </html>
