@@ -1,0 +1,148 @@
+/* Trivia por voz · lo humano en serif cálida, la máquina en mono cian (como el resto de mihumanidad) */
+:root {
+  color-scheme: dark;
+  --bg: #05070a;
+  --bg-2: #0b0f14;
+  --line: rgba(111, 243, 255, .16);
+  --ink: #ece8e1;
+  --ink-dim: #9aa3ad;
+  --warm: #f0b38a;
+  --holo: #6ff3ff;
+  --bien: #7ee2a8;
+  --casi: #f3cf6b;
+  --mal: #ff8f8f;
+  --hair: rgba(236, 232, 225, .09);
+  --serif: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body {
+  font-family: var(--sans);
+  line-height: 1.5;
+  min-height: 100dvh;
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(58, 168, 255, .10), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(240, 179, 138, .08), transparent 60%),
+    var(--bg);
+}
+[hidden] { display: none !important; }
+
+#app { max-width: 760px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) clamp(16px, 4vw, 32px) max(28px, env(safe-area-inset-bottom)); }
+.pantalla { display: flex; flex-direction: column; gap: 18px; }
+
+h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(34px, 7vw, 52px); line-height: 1.05; margin: 0; }
+.sello { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; color: var(--holo); margin: 0; text-transform: uppercase; }
+.tenue { color: var(--ink-dim); margin: 0; font-size: 17px; }
+.nota { color: var(--ink-dim); font-size: 14px; margin: 0; }
+.aviso { color: var(--warm); margin: 0; min-height: 1.5em; }
+
+.boton {
+  font: 600 16px/1 var(--sans);
+  color: var(--bg);
+  background: var(--holo);
+  border: 0;
+  border-radius: 999px;
+  padding: 14px 22px;
+  cursor: pointer;
+  transition: transform .2s var(--ease), opacity .2s;
+}
+.boton:active { transform: scale(.97); }
+.boton:disabled { opacity: .45; cursor: default; }
+.boton.chico { background: transparent; color: var(--ink); border: 1px solid var(--hair); padding: 11px 16px; font-weight: 500; font-size: 15px; }
+.boton.chico:hover { border-color: var(--line); }
+.boton.grande { padding: 18px 26px; font-size: 18px; }
+
+.fila { display: flex; gap: 10px; }
+input[type="password"], input[type="text"], select {
+  flex: 1;
+  font: 16px var(--sans);
+  color: var(--ink);
+  background: var(--bg-2);
+  border: 1px solid var(--hair);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+input:focus, select:focus { outline: 2px solid var(--line); outline-offset: 1px; }
+
+.modos { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+.modos legend { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; color: var(--ink-dim); text-transform: uppercase; margin-bottom: 8px; }
+@media (max-width: 560px) { .modos { grid-template-columns: 1fr; } }
+.modo { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--hair); border-radius: 16px; background: var(--bg-2); cursor: pointer; }
+.modo input { position: absolute; opacity: 0; pointer-events: none; }
+.modo:has(input:checked) { border-color: var(--holo); box-shadow: 0 0 0 1px var(--holo) inset; }
+.modo-titulo { font-family: var(--serif); font-size: 24px; }
+.modo-texto { color: var(--ink-dim); font-size: 15px; }
+.campo { display: flex; flex-direction: column; gap: 8px; }
+.campo > span { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; color: var(--ink-dim); text-transform: uppercase; }
+
+/* Juego */
+.barra { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.barra-der { display: flex; align-items: center; gap: 10px; }
+.marcador { margin: 4px 0 0; color: var(--ink-dim); font-size: 14px; }
+.pastilla { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--holo); white-space: nowrap; }
+.pastilla[data-voz="navegador"] { color: var(--warm); border-color: rgba(240, 179, 138, .35); }
+
+.tarjeta { background: rgba(11, 15, 20, .8); border: 1px solid var(--hair); border-radius: 20px; padding: clamp(18px, 4vw, 28px); display: flex; flex-direction: column; gap: 18px; }
+.pregunta { font-family: var(--serif); font-size: clamp(21px, 3.6vw, 26px); line-height: 1.35; margin: 0; }
+.opciones { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.opciones li button {
+  width: 100%; text-align: left; display: flex; gap: 12px; align-items: baseline;
+  font: 17px/1.4 var(--sans); color: var(--ink); background: transparent;
+  border: 1px solid var(--hair); border-radius: 14px; padding: 12px 14px; cursor: pointer;
+  transition: border-color .25s, background .25s;
+}
+.opciones li button:disabled { cursor: default; }
+.opciones .letra { font-family: var(--mono); color: var(--holo); text-transform: uppercase; min-width: 1.2em; }
+.opciones li.leyendo button { border-color: var(--holo); background: rgba(111, 243, 255, .06); }
+.opciones li.elegida button { border-color: var(--warm); }
+.opciones li.correcta button { border-color: var(--bien); background: rgba(126, 226, 168, .08); }
+.opciones li.equivocada button { border-color: var(--mal); background: rgba(255, 143, 143, .07); }
+
+.estado { display: flex; align-items: center; gap: 16px; min-height: 72px; }
+.pulso { position: relative; width: 52px; height: 52px; flex: none; }
+.pulso span, .pulso::before { content: ""; position: absolute; inset: 0; border-radius: 50%; }
+.pulso span { border: 2px solid var(--holo); opacity: .5; transition: border-color .3s, opacity .3s; }
+.pulso::before { inset: 16px; background: var(--holo); opacity: .35; transition: background .3s, opacity .3s; }
+.estado[data-estado="narrando"] .pulso span { animation: latir 1.6s ease-in-out infinite; opacity: .9; }
+.estado[data-estado="escuchando"] .pulso span { border-color: var(--warm); opacity: 1; animation: latir .9s ease-in-out infinite; }
+.estado[data-estado="escuchando"] .pulso::before { background: var(--warm); opacity: .9; }
+.estado[data-estado="pensando"] .pulso span { animation: girar 1.2s linear infinite; border-style: dashed; opacity: .9; }
+@keyframes latir { 50% { transform: scale(1.18); } }
+@keyframes girar { to { transform: rotate(360deg); } }
+.estado-titulo { font-family: var(--mono); font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--holo); margin: 0; }
+.estado[data-estado="escuchando"] .estado-titulo { color: var(--warm); }
+.oido { margin: 4px 0 0; font-size: 17px; color: var(--ink); min-height: 1.5em; }
+
+.retro { border-left: 3px solid var(--holo); padding: 4px 0 4px 16px; display: flex; flex-direction: column; gap: 6px; }
+.retro[data-veredicto="correcta"] { border-color: var(--bien); }
+.retro[data-veredicto="parcial"] { border-color: var(--casi); }
+.retro[data-veredicto="incorrecta"], .retro[data-veredicto="sin_respuesta"] { border-color: var(--mal); }
+.veredicto { font-family: var(--mono); font-size: 13px; letter-spacing: .12em; text-transform: uppercase; margin: 0; }
+.retro[data-veredicto="correcta"] .veredicto { color: var(--bien); }
+.retro[data-veredicto="parcial"] .veredicto { color: var(--casi); }
+.retro[data-veredicto="incorrecta"] .veredicto, .retro[data-veredicto="sin_respuesta"] .veredicto { color: var(--mal); }
+.retro-texto { margin: 0; font-size: 17px; }
+
+.controles { display: flex; flex-wrap: wrap; gap: 10px; }
+.controles #b-hablar { flex: 1 1 160px; }
+.escribir input { min-width: 0; }
+
+.fallas { margin: 0; padding-left: 20px; color: var(--ink-dim); display: grid; gap: 8px; }
+.fallas b { color: var(--ink); font-weight: 600; }
+
+/* Lo que se toca va abajo y siempre a la vista, también con el escenario largo en el teléfono */
+.dock {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 calc(-1 * clamp(16px, 4vw, 32px));
+  padding: 18px clamp(16px, 4vw, 32px) max(14px, env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--bg) 78%, rgba(5, 7, 10, 0));
+}
+.dock .estado { min-height: 60px; }
