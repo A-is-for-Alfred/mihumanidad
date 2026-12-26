@@ -639,6 +639,7 @@ function terminar() {
 
 $('empezar').addEventListener('click', async () => {
   if ($('empezar').dataset.reintentar) { cargar(); return; }
+  sesionDeAudio('playback');                                // en iPhone suena aunque esté en silencio
   crearAudio();                                             // dentro del toque: desbloquea el sonido…
   if (ctx.state === 'suspended') ctx.resume();
   if (window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(''));  // …y la voz del navegador en iOS
